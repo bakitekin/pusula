@@ -1,0 +1,43 @@
+{
+  "expo": {
+    "name": "Pusula",
+    "slug": "pusula",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/pusula-icon.png",
+    "userInterfaceStyle": "dark",
+    "splash": {
+      "image": "./assets/pusula-splash.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#0A0A0C"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.bakitekin.pusula",
+      "infoPlist": {
+        "CADisableMinimumFrameDurationOnPhone": true
+      }
+    },
+    "android": {
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/pusula-adaptive-icon.png",
+        "backgroundColor": "#0A0A0C"
+      },
+      "package": "com.bakitekin.pusula"
+    },
+    "web": {
+      "favicon": "./assets/pusula-icon.png"
+    },
+    "plugins": [
+      "expo-font",
+      "expo-asset",
+      "expo-status-bar",
+      "expo-video",
+      "expo-router"
+    ],
+    "experiments": {
+      "reactCompiler": true
+    },
+    "scheme": "pusula"
+  }
+}

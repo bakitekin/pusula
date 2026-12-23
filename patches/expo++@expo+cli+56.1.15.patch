@@ -1,0 +1,64 @@
+diff --git a/node_modules/expo/node_modules/@expo/cli/build/src/start/doctor/apple/SimulatorAppPrerequisite.js b/node_modules/expo/node_modules/@expo/cli/build/src/start/doctor/apple/SimulatorAppPrerequisite.js
+index 886f915..4db23e5 100644
+--- a/node_modules/expo/node_modules/@expo/cli/build/src/start/doctor/apple/SimulatorAppPrerequisite.js
++++ b/node_modules/expo/node_modules/@expo/cli/build/src/start/doctor/apple/SimulatorAppPrerequisite.js
+@@ -113,8 +113,24 @@ const debug = require('debug')('expo:doctor:apple:simulatorApp');
+     }
+     return null;
+ }
++async function getSimulatorAppIdViaDeviceHubAsync() {
++    // Xcode 27+ ships DeviceHub.app instead of Simulator.app.
++    try {
++        const { stdout: developerDir } = await (0, _spawnasync().default)('xcode-select', [
++            '--print-path'
++        ]);
++        const plist = _path().default.join(developerDir.trim(), '..', 'Applications', 'DeviceHub.app', 'Contents', 'Info.plist');
++        const { stdout: bundleId } = await (0, _spawnasync().default)('defaults', [
++            'read',
++            plist,
++            'CFBundleIdentifier'
++        ]);
++        return bundleId.trim() || null;
++    } catch  {}
++    return null;
++}
+ async function getSimulatorAppIdAsync() {
+-    return await getSimulatorAppIdViaAppleScriptAsync() ?? await getSimulatorAppIdFromBundleAsync();
++    return await getSimulatorAppIdViaAppleScriptAsync() ?? await getSimulatorAppIdFromBundleAsync() ?? await getSimulatorAppIdViaDeviceHubAsync();
+ }
+ class SimulatorAppPrerequisite extends _Prerequisite.Prerequisite {
+     static #_ = this.instance = new SimulatorAppPrerequisite();
+@@ -124,7 +140,7 @@ class SimulatorAppPrerequisite extends _Prerequisite.Prerequisite {
+             // This error may occur in CI where the users intends to install just the simulators but no Xcode.
+             throw new _Prerequisite.PrerequisiteCommandError('SIMULATOR_APP', "Can't determine id of Simulator app; the Simulator is most likely not installed on this machine. Run `sudo xcode-select -s /Applications/Xcode.app`");
+         }
+-        if (result !== 'com.apple.iphonesimulator' && result !== 'com.apple.CoreSimulator.SimulatorTrampoline') {
++        if (result !== 'com.apple.iphonesimulator' && result !== 'com.apple.CoreSimulator.SimulatorTrampoline' && result !== 'com.apple.dt.Devices') {
+             throw new _Prerequisite.PrerequisiteCommandError('SIMULATOR_APP', "Simulator is installed but is identified as '" + result + "'; don't know what that is.");
+         }
+         debug(`Simulator app id: ${result}`);
+diff --git a/node_modules/expo/node_modules/@expo/cli/build/src/start/platforms/ios/ensureSimulatorAppRunning.js b/node_modules/expo/node_modules/@expo/cli/build/src/start/platforms/ios/ensureSimulatorAppRunning.js
+index 31296bc..f2ab816 100644
+--- a/node_modules/expo/node_modules/@expo/cli/build/src/start/platforms/ios/ensureSimulatorAppRunning.js
++++ b/node_modules/expo/node_modules/@expo/cli/build/src/start/platforms/ios/ensureSimulatorAppRunning.js
+@@ -78,7 +78,19 @@ async function ensureSimulatorAppRunningAsync(device, { maxWaitTime } = {}) {
+     _log.log(`\u203A Opening the iOS simulator, this might take a moment.`);
+     // In theory this would ensure the correct simulator is booted as well.
+     // This isn't theory though, this is Xcode.
+-    await openSimulatorAppAsync(device);
++    try {
++        await openSimulatorAppAsync(device);
++    } catch  {
++        // Xcode 27+: Simulator.app no longer exists. The device is booted via simctl;
++        // open DeviceHub to show it, and don't wait for a "Simulator" process.
++        try {
++            await (0, _spawnasync().default)('open', [
++                '-a',
++                'DeviceHub'
++            ]);
++        } catch  {}
++        return;
++    }
+     if (!await waitForSimulatorAppToStart({
+         maxWaitTime
+     })) {
